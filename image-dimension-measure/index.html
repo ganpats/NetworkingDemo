@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Dimension & Distance Measurement Tool</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="logo-icon">📐</span>
+        <div>
+          <h1>Image Dimension Measure</h1>
+          <p class="subtitle">Calibrate pixel-to-inch ratio and measure any feature with live feedback</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <label class="btn btn-secondary upload-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Upload New Image
+          <input type="file" id="fileInput" accept="image/*" hidden>
+        </label>
+        <button id="loadSampleBtn" class="btn btn-outline" title="Load sample image with reference ruler">
+          Sample Image
+        </button>
+      </div>
+    </header>
+
+    <!-- Toolbar / Status Bar -->
+    <div class="toolbar">
+      <div class="workflow-steps">
+        <div class="step-badge" id="stepUpload"><span class="step-num">1</span> Upload Image</div>
+        <div class="step-arrow">→</div>
+        <div class="step-badge" id="stepCalibrate"><span class="step-num">2</span> Draw Reference Line</div>
+        <div class="step-arrow">→</div>
+        <div class="step-badge" id="stepMeasure"><span class="step-num">3</span> Measure Distances</div>
+      </div>
+
+      <div class="toolbar-tools">
+        <button id="toggleLoupeBtn" class="btn btn-sm btn-primary" title="Toggle precision magnifier">
+          🔍 Loupe: On
+        </button>
+        <button id="recalibrateBtn" class="btn btn-sm btn-outline" disabled title="Redraw reference calibration line">
+          🎯 Recalibrate
+        </button>
+        <button id="undoBtn" class="btn btn-sm btn-outline" disabled title="Undo last measurement">
+          ↩ Undo
+        </button>
+        <button id="clearMeasurementsBtn" class="btn btn-sm btn-outline" disabled title="Clear all measurement lines">
+          🗑️ Clear Lines
+        </button>
+        <button id="exportImageBtn" class="btn btn-sm btn-primary" disabled title="Download annotated image">
+          💾 Save Image
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Status Banner -->
+    <div class="status-banner" id="statusBanner">
+      <span class="status-indicator"></span>
+      <span id="statusMessage">Please upload an image or load the sample image to begin.</span>
+      <div class="scale-chip" id="scaleChip" style="display: none;">
+        <span class="chip-label">Scale:</span>
+        <strong id="scaleValue">--</strong>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Canvas / Viewport Area -->
+      <div class="viewport-wrapper" id="viewportWrapper">
+        <!-- Empty state upload dropzone -->
+        <div class="upload-dropzone" id="dropzone">
+          <div class="dropzone-content">
+            <div class="drop-icon">🖼️</div>
+            <h2>Drag & Drop your image here</h2>
+            <p>or browse your device to start measuring</p>
+            <div class="dropzone-buttons">
+              <button class="btn btn-primary" id="browseBtn">Select Image</button>
+              <button class="btn btn-outline" id="loadSampleBtnDropzone">Use Demo Sample</button>
+            </div>
+            <p class="dropzone-tip">Tip: You can also paste an image directly with <strong>Ctrl+V / ⌘+V</strong></p>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="canvas-container" id="canvasContainer" style="display: none;">
+          <canvas id="mainCanvas"></canvas>
+          
+          <!-- Floating live cursor measurement pill -->
+          <div class="cursor-pill" id="cursorPill" style="display: none;">
+            <div class="pill-dist" id="pillDistance">0.00 in</div>
+            <div class="pill-px" id="pillPixels">0 px</div>
+          </div>
+
+          <!-- Magnifier / Loupe for precision clicking -->
+          <div class="loupe" id="loupe" style="display: none;">
+            <canvas id="loupeCanvas" width="120" height="120"></canvas>
+            <div class="loupe-crosshair"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar: Measurements Log & Options -->
+      <aside class="sidebar">
+        <!-- Live Readout Panel -->
+        <div class="panel live-readout-panel">
+          <div class="panel-header">
+            <h3>Live Measurement</h3>
+            <span class="badge" id="modeBadge">Idle</span>
+          </div>
+          <div class="readout-box">
+            <div class="readout-main">
+              <span class="readout-val" id="liveInchReadout">0.00</span>
+              <span class="readout-unit" id="unitLabel">inches</span>
+            </div>
+            <div class="readout-sub">
+              <span id="livePxReadout">0.0</span> px &nbsp;•&nbsp; <span id="liveAngleReadout">0.0°</span>
+            </div>
+          </div>
+          <p class="helper-text" id="interactiveInstruction">
+            Upload an image to start.
+          </p>
+        </div>
+
+        <!-- Calibration Card -->
+        <div class="panel calibration-panel">
+          <div class="panel-header">
+            <h3>Calibration Status</h3>
+          </div>
+          <div class="calibration-details" id="calibrationDetails">
+            <div class="stat-row">
+              <span class="stat-label">Ratio:</span>
+              <span class="stat-value" id="calRatio">Not calibrated</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Reference Length:</span>
+              <span class="stat-value" id="calRefLength">--</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Pixel Length:</span>
+              <span class="stat-value" id="calPixelLength">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Measurements History -->
+        <div class="panel history-panel">
+          <div class="panel-header">
+            <h3>Measurement Log (<span id="measurementCount">0</span>)</h3>
+            <button id="clearLogBtn" class="text-btn" disabled>Clear</button>
+          </div>
+          <div class="measurements-list" id="measurementsList">
+            <div class="empty-list-message">No measurements taken yet.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Calibration Input Modal -->
+    <div class="modal-backdrop" id="calibrationModal" style="display: none;">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-icon">📏</div>
+          <div>
+            <h3>Enter Actual Distance</h3>
+            <p>You drew a line of <strong id="modalPixelSpan">0</strong> pixels.</p>
+          </div>
+        </div>
+        <div class="modal-body">
+          <label for="referenceDistanceInput">Actual Real-World Length in Inches:</label>
+          <div class="input-group">
+            <input 
+              type="number" 
+              id="referenceDistanceInput" 
+              step="any" 
+              min="0.001" 
+              placeholder="e.g. 1.0 or 2.5" 
+              value="1.0"
+              autocomplete="off"
+            >
+            <span class="input-affix">inches</span>
+          </div>
+          <p class="modal-hint">Common reference lengths: Credit card width is 3.37 in, US Dollar bill is 6.14 in, standard ruler markings, etc.</p>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="cancelCalibrationBtn">Cancel & Redraw</button>
+          <button class="btn btn-primary" id="saveCalibrationBtn">Calculate & Start Measuring</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
