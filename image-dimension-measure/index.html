@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Image Dimension & Distance Measurement Tool</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,40 +23,59 @@
       <div class="header-actions">
         <label class="btn btn-secondary upload-btn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          Upload New Image
+          <span class="btn-text-full">Upload New Image</span>
+          <span class="btn-text-short">Upload</span>
           <input type="file" id="fileInput" accept="image/*" hidden>
         </label>
         <button id="loadSampleBtn" class="btn btn-outline" title="Load sample image with reference ruler">
-          Sample Image
+          <span class="btn-text-full">Sample Image</span>
+          <span class="btn-text-short">Sample</span>
         </button>
       </div>
     </header>
 
     <!-- Toolbar / Status Bar -->
     <div class="toolbar">
-      <div class="workflow-steps">
-        <div class="step-badge" id="stepUpload"><span class="step-num">1</span> Upload Image</div>
+      <div class="workflow-steps" id="workflowSteps">
+        <div class="step-badge" id="stepUpload">
+          <span class="step-num">1</span>
+          <span class="step-text-full">Upload Image</span>
+          <span class="step-text-short">Upload</span>
+        </div>
         <div class="step-arrow">→</div>
-        <div class="step-badge" id="stepCalibrate"><span class="step-num">2</span> Draw Reference Line</div>
+        <div class="step-badge" id="stepCalibrate">
+          <span class="step-num">2</span>
+          <span class="step-text-full">Draw Reference Line</span>
+          <span class="step-text-short">Calibrate</span>
+        </div>
         <div class="step-arrow">→</div>
-        <div class="step-badge" id="stepMeasure"><span class="step-num">3</span> Measure Distances</div>
+        <div class="step-badge" id="stepMeasure">
+          <span class="step-num">3</span>
+          <span class="step-text-full">Measure Distances</span>
+          <span class="step-text-short">Measure</span>
+        </div>
       </div>
 
       <div class="toolbar-tools">
         <button id="toggleLoupeBtn" class="btn btn-sm btn-primary" title="Toggle precision magnifier">
-          🔍 Loupe: On
+          <span class="tool-btn-full">🔍 Loupe: On</span>
+          <span class="tool-btn-short">🔍 Loupe</span>
         </button>
         <button id="recalibrateBtn" class="btn btn-sm btn-outline" disabled title="Redraw reference calibration line">
-          🎯 Recalibrate
+          <span class="tool-btn-full">🎯 Recalibrate</span>
+          <span class="tool-btn-short">🎯 Calibrate</span>
         </button>
         <button id="undoBtn" class="btn btn-sm btn-outline" disabled title="Undo last measurement">
-          ↩ Undo
+          <span class="tool-btn-full">↩ Undo</span>
+          <span class="tool-btn-short">↩ Undo</span>
         </button>
         <button id="clearMeasurementsBtn" class="btn btn-sm btn-outline" disabled title="Clear all measurement lines">
-          🗑️ Clear Lines
+          <span class="tool-btn-full">🗑️ Clear Lines</span>
+          <span class="tool-btn-short">🗑️ Clear</span>
         </button>
         <button id="exportImageBtn" class="btn btn-sm btn-primary" disabled title="Download annotated image">
-          💾 Save Image
+          <span class="tool-btn-full">💾 Save Image</span>
+          <span class="tool-btn-short">💾 Save</span>
         </button>
       </div>
     </div>
@@ -79,13 +98,19 @@
         <div class="upload-dropzone" id="dropzone">
           <div class="dropzone-content">
             <div class="drop-icon">🖼️</div>
-            <h2>Drag & Drop your image here</h2>
+            <h2>
+              <span class="desktop-only">Drag & Drop your image here</span>
+              <span class="mobile-only">Upload or Select Image</span>
+            </h2>
             <p>or browse your device to start measuring</p>
             <div class="dropzone-buttons">
               <button class="btn btn-primary" id="browseBtn">Select Image</button>
               <button class="btn btn-outline" id="loadSampleBtnDropzone">Use Demo Sample</button>
             </div>
-            <p class="dropzone-tip">Tip: You can also paste an image directly with <strong>Ctrl+V / ⌘+V</strong></p>
+            <p class="dropzone-tip">
+              <span class="desktop-only">Tip: You can also paste an image directly with <strong>Ctrl+V / ⌘+V</strong></span>
+              <span class="mobile-only">Tip: Select an image from your device or gallery</span>
+            </p>
           </div>
         </div>
 
@@ -107,8 +132,20 @@
         </div>
       </div>
 
+      <!-- Backdrop for mobile drawer -->
+      <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
       <!-- Sidebar: Measurements Log & Options -->
-      <aside class="sidebar">
+      <aside class="sidebar" id="sidebar">
+        <!-- Mobile Drawer Drag Handle & Header -->
+        <div class="sidebar-drawer-header">
+          <div class="drawer-drag-pill"></div>
+          <div class="drawer-header-row">
+            <h4>Details & Measurements</h4>
+            <button type="button" id="closeDrawerBtn" class="drawer-close-btn" aria-label="Close details">✕</button>
+          </div>
+        </div>
+
         <!-- Live Readout Panel -->
         <div class="panel live-readout-panel">
           <div class="panel-header">
@@ -162,6 +199,23 @@
         </div>
       </aside>
     </main>
+
+    <!-- Mobile Bottom Bar: Live Measurement Summary & Drawer Toggle -->
+    <div class="mobile-bottom-bar" id="mobileBottomBar">
+      <div class="mobile-live-summary">
+        <span class="mobile-live-tag">LIVE</span>
+        <div class="mobile-live-metrics">
+          <span class="mobile-live-primary" id="mobileLiveInch">0.00 in</span>
+          <span class="mobile-live-secondary" id="mobileLiveSub">0.0 px • 0.0°</span>
+        </div>
+      </div>
+      <button id="mobileDrawerBtn" class="btn btn-sm btn-secondary mobile-drawer-btn" type="button" aria-label="Toggle measurement details and log">
+        <span class="drawer-btn-icon">📋</span>
+        <span class="drawer-btn-text">Details & Log</span>
+        <span class="badge" id="mobileBadgeCount">0</span>
+        <span class="drawer-chevron">▲</span>
+      </button>
+    </div>
 
     <!-- Calibration Input Modal -->
     <div class="modal-backdrop" id="calibrationModal" style="display: none;">

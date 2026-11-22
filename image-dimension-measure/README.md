@@ -11,6 +11,13 @@ A lightweight, standalone HTML5, CSS3, and Vanilla JavaScript web application th
   - Drag and drop image files directly onto the workspace
   - Clipboard paste support (**Ctrl+V** / **⌘+V**)
   - Built-in **Sample Image** generator with known reference ruler & objects for instant testing.
+- **Mobile & Touch Optimized**:
+  - Fully mobile-responsive layout for smartphones, tablets, and desktop displays.
+  - Supports both **two-tap** and **touch-and-drag** measurement drawing gestures with zero delay.
+  - Dynamic **Mobile Bottom Bar** displaying real-time live measurement with an expandable slide-up **Bottom Sheet Drawer** for log history and calibration stats.
+  - Floating precision loupe automatically floats 95px above the fingertip to ensure the contact point is never blocked by a finger.
+  - Safe-area support for iOS notch / dynamic island (`env(safe-area-inset-*)`).
+  - Native file picker opens device camera or photo library on mobile.
 - **Reference Calibration (Pixel-to-Inch Ratio)**:
   - Draw a reference line across an object with a known physical dimension (e.g., ruler, credit card, coin).
   - Modal prompts for the actual distance in **inches**.

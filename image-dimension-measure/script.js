@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportImageBtn = document.getElementById('exportImageBtn');
 
   // Status & Readouts
+  const statusBanner = document.getElementById('statusBanner');
   const statusMessage = document.getElementById('statusMessage');
   const scaleChip = document.getElementById('scaleChip');
   const scaleValue = document.getElementById('scaleValue');
@@ -61,6 +62,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const cancelCalibrationBtn = document.getElementById('cancelCalibrationBtn');
   const saveCalibrationBtn = document.getElementById('saveCalibrationBtn');
 
+  // Mobile Drawer & Bottom Bar Elements
+  const mobileBottomBar = document.getElementById('mobileBottomBar');
+  const mobileLiveInch = document.getElementById('mobileLiveInch');
+  const mobileLiveSub = document.getElementById('mobileLiveSub');
+  const mobileDrawerBtn = document.getElementById('mobileDrawerBtn');
+  const mobileBadgeCount = document.getElementById('mobileBadgeCount');
+  const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+  const sidebar = document.getElementById('sidebar');
+  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+
   // --- App State ---
   let image = null;
   let mode = 'idle'; // 'idle' | 'calibrate' | 'measure'
@@ -69,15 +80,24 @@ document.addEventListener('DOMContentLoaded', () => {
   let tempCalibrationLine = null;
   let measurements = []; // Array of { id, x1, y1, x2, y2, lengthPx, lengthInches, angle, color }
   
-  let activePoint = null; // First click point { x, y }
-  let currentMouse = null; // Current mouse position on image { x, y }
+  let activePoint = null; // First click/touch point { x, y }
+  let currentMouse = null; // Current pointer position on image { x, y, clientX, clientY }
   let isMouseOverCanvas = false;
   let loupeEnabled = true;
+  let isLastPointerTouch = false;
+  let pointerDownStart = null; // { x, y, clientX, clientY, time }
+  let hasJustSetFirstPoint = false;
 
   const COLORS = [
     '#3b82f6', '#ec4899', '#8b5cf6', '#10b981', 
     '#f59e0b', '#06b6d4', '#f97316', '#a855f7'
   ];
+
+  // Helper to sync live measurements with mobile bottom bar
+  function updateMobileReadout(inchText, subText) {
+    if (mobileLiveInch) mobileLiveInch.textContent = inchText;
+    if (mobileLiveSub) mobileLiveSub.textContent = subText;
+  }
 
   // --- Workflow State Machine ---
   function setMode(newMode) {
@@ -101,16 +121,23 @@ document.addEventListener('DOMContentLoaded', () => {
       clearMeasurementsBtn.disabled = true;
       exportImageBtn.disabled = true;
       scaleChip.style.display = 'none';
+      updateMobileReadout('-- in', 'Upload an image');
     } else if (mode === 'calibrate') {
       stepUpload.classList.add('completed');
       stepCalibrate.classList.add('active');
       modeBadge.textContent = 'Calibrating';
       modeBadge.className = 'badge badge-cal';
       unitLabel.textContent = 'pixels';
-      statusMessage.textContent = 'Step 1: Click the FIRST point of a known reference length (e.g. ruler, card).';
-      interactiveInstruction.textContent = 'Click first point, drag to second point of a known reference object.';
+      statusMessage.textContent = 'Step 1: Click or tap the FIRST point of a known reference length (e.g. ruler, card).';
+      interactiveInstruction.textContent = 'Click or tap first point, then second point of a known reference object.';
       recalibrateBtn.disabled = true;
       exportImageBtn.disabled = false;
+      updateMobileReadout('0.0 px', 'Set reference line');
+      const mobileTag = document.querySelector('.mobile-live-tag');
+      if (mobileTag) {
+        mobileTag.textContent = 'CAL';
+        mobileTag.classList.add('cal-mode');
+      }
     } else if (mode === 'measure') {
       stepUpload.classList.add('completed');
       stepCalibrate.classList.add('completed');
@@ -118,13 +145,19 @@ document.addEventListener('DOMContentLoaded', () => {
       modeBadge.textContent = 'Measuring';
       modeBadge.className = 'badge badge-measure';
       unitLabel.textContent = 'inches';
-      statusMessage.textContent = 'Click any point to start measuring. Live distance follows your cursor.';
-      interactiveInstruction.textContent = 'Click point 1, move cursor to see live distance, then click point 2 to pin measurement.';
+      statusMessage.textContent = 'Click or tap any point to start measuring. Live distance follows your cursor/finger.';
+      interactiveInstruction.textContent = 'Click/tap point 1, move to see live distance, then tap point 2 to pin measurement.';
       recalibrateBtn.disabled = false;
       undoBtn.disabled = measurements.length === 0;
       clearMeasurementsBtn.disabled = measurements.length === 0;
       clearLogBtn.disabled = measurements.length === 0;
       exportImageBtn.disabled = false;
+      updateMobileReadout('0.00 in', 'Ready to measure');
+      const mobileTag = document.querySelector('.mobile-live-tag');
+      if (mobileTag) {
+        mobileTag.textContent = 'LIVE';
+        mobileTag.classList.remove('cal-mode');
+      }
     }
 
     renderCanvas();
@@ -464,7 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5. Update Loupe from mainCanvas so it displays the live drawing line in real-time
     if (currentMouse && isMouseOverCanvas && loupeEnabled) {
-      updateLoupe(currentMouse);
+      updateLoupe(currentMouse, isLastPointerTouch);
     }
   }
 
@@ -637,7 +670,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- Precision Loupe Magnifier ---
-  function updateLoupe(coords) {
+  function updateLoupe(coords, isTouch = false) {
     if (!image || !coords || !loupeEnabled) {
       loupe.style.display = 'none';
       return;
@@ -653,11 +686,21 @@ document.addEventListener('DOMContentLoaded', () => {
     loupe.style.left = `${relX}px`;
     loupe.style.top = `${relY}px`;
 
-    // Flip loupe below cursor if near top of canvas so it is never clipped
-    if (relY < 150) {
-      loupe.style.transform = 'translate(-50%, 30px)';
+    // On mobile touch, user's finger is right at relX, relY.
+    // Position loupe 95px above contact point so the user has full, unobstructed view of the crosshairs!
+    if (isTouch) {
+      if (relY < 120) {
+        loupe.style.transform = 'translate(-50%, 35px)';
+      } else {
+        loupe.style.transform = 'translate(-50%, -95px)';
+      }
     } else {
-      loupe.style.transform = 'translate(-50%, -140px)';
+      // Desktop mouse pointer
+      if (relY < 150) {
+        loupe.style.transform = 'translate(-50%, 30px)';
+      } else {
+        loupe.style.transform = 'translate(-50%, -140px)';
+      }
     }
 
     // Render zoomed view
@@ -681,14 +724,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- Floating Cursor Pill ---
   function updatePill(e, metrics) {
+    if (!e) return;
     cursorPill.style.display = 'block';
-    cursorPill.style.left = `${e.clientX}px`;
-    cursorPill.style.top = `${e.clientY}px`;
+    const isTouch = isLastPointerTouch;
+    if (isTouch) {
+      const topOffset = (e.clientY < 80) ? 25 : -50;
+      cursorPill.style.left = `${Math.min(window.innerWidth - 140, Math.max(10, e.clientX))}px`;
+      cursorPill.style.top = `${e.clientY + topOffset}px`;
+    } else {
+      cursorPill.style.left = `${e.clientX}px`;
+      cursorPill.style.top = `${e.clientY}px`;
+    }
 
     if (mode === 'calibrate') {
       cursorPill.classList.add('calibration-mode');
       pillDistance.textContent = `${metrics.lengthPx.toFixed(1)} px`;
-      pillPixels.textContent = 'Reference Calibration Line';
+      pillPixels.textContent = 'Reference Line';
     } else {
       cursorPill.classList.remove('calibration-mode');
       if (pixelsPerInch) {
@@ -705,110 +756,20 @@ document.addEventListener('DOMContentLoaded', () => {
     cursorPill.style.display = 'none';
   }
 
-  // --- Mouse & Pointer Event Listeners ---
-  mainCanvas.addEventListener('mouseenter', (e) => {
-    isMouseOverCanvas = true;
-    if (image && loupeEnabled) {
-      const coords = getCanvasCoordinates(e);
-      currentMouse = {
-        x: coords.x,
-        y: coords.y,
-        clientX: e.clientX,
-        clientY: e.clientY
-      };
-      renderCanvas();
-    }
-  });
-
-  mainCanvas.addEventListener('mouseleave', () => {
-    isMouseOverCanvas = false;
-    hidePill();
-    hideLoupe();
-    currentMouse = null;
-    renderCanvas();
-  });
-
-  mainCanvas.addEventListener('mousemove', (e) => {
-    if (!image) return;
-
-    const coords = getCanvasCoordinates(e);
-    currentMouse = {
-      x: coords.x,
-      y: coords.y,
-      clientX: e.clientX,
-      clientY: e.clientY
-    };
-
-    if (activePoint) {
-      // Calculate live distance from active point to current mouse pointer!
-      const metrics = calculateMetrics(activePoint, currentMouse);
-
-      // Update sidebar readouts
-      if (mode === 'calibrate') {
-        liveInchReadout.textContent = metrics.lengthPx.toFixed(1);
-        livePxReadout.textContent = metrics.lengthPx.toFixed(1);
-      } else {
-        liveInchReadout.textContent = metrics.lengthInches !== null 
-          ? metrics.lengthInches.toFixed(2) 
-          : '0.00';
-        livePxReadout.textContent = metrics.lengthPx.toFixed(1);
-      }
-      liveAngleReadout.textContent = `${metrics.angleDeg.toFixed(1)}°`;
-
-      // Update floating cursor pill
-      updatePill(e, metrics);
-    } else {
-      hidePill();
-      // Even when not drawing, update cursor coordinates in readout subtext if desired
-    }
-
-    renderCanvas();
-  });
-
-  mainCanvas.addEventListener('click', (e) => {
-    if (!image) return;
-
-    const coords = getCanvasCoordinates(e);
-
-    // FIRST CLICK: Establish start point
-    if (!activePoint) {
-      activePoint = { x: coords.x, y: coords.y };
-      currentMouse = {
-        x: coords.x,
-        y: coords.y,
-        clientX: e.clientX,
-        clientY: e.clientY
-      };
-
-      if (mode === 'calibrate') {
-        statusMessage.textContent = 'Point 1 set. Move cursor and CLICK POINT 2 to finish calibration line.';
-        interactiveInstruction.textContent = 'Drawing calibration line. Click point 2 when aligned.';
-      } else if (mode === 'measure') {
-        statusMessage.textContent = 'Point 1 set. Move cursor to see live distance. CLICK POINT 2 to save measurement.';
-        interactiveInstruction.textContent = 'Live distance is displayed near cursor and sidebar. Click point 2 to pin.';
-      }
-
-      const metrics = calculateMetrics(activePoint, currentMouse);
-      updatePill(e, metrics);
-      renderCanvas();
-      return;
-    }
-
-    // SECOND CLICK: Complete current line
-    const p1 = activePoint;
-    const p2 = { x: coords.x, y: coords.y };
+  // Helper to commit and record a measurement line
+  function finishMeasurementLine(p1, p2, e) {
     const metrics = calculateMetrics(p1, p2);
 
-    // Discard accidental double clicks / 0 length clicks
+    // Discard accidental clicks / 0 length clicks
     if (metrics.lengthPx < 3) {
       activePoint = null;
       hidePill();
+      hideLoupe();
       renderCanvas();
       return;
     }
 
     if (mode === 'calibrate') {
-      // Save temp calibration line and open modal
       tempCalibrationLine = {
         x1: p1.x,
         y1: p1.y,
@@ -819,10 +780,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       activePoint = null;
       hidePill();
+      hideLoupe();
       renderCanvas();
       openCalibrationModal(metrics.lengthPx);
     } else if (mode === 'measure') {
-      // Record new measurement
       const newMeasurement = {
         id: Date.now(),
         x1: p1.x,
@@ -838,14 +799,157 @@ document.addEventListener('DOMContentLoaded', () => {
       measurements.push(newMeasurement);
       activePoint = null;
       hidePill();
+      hideLoupe();
 
       updateMeasurementsList();
       undoBtn.disabled = false;
       clearMeasurementsBtn.disabled = false;
       clearLogBtn.disabled = false;
 
-      statusMessage.textContent = `Measurement #${measurements.length} pinned (${newMeasurement.lengthInches.toFixed(2)} in). Click any point to measure another feature.`;
-      interactiveInstruction.textContent = 'Click point 1 to start your next measurement.';
+      statusMessage.textContent = `Measurement #${measurements.length} pinned (${newMeasurement.lengthInches.toFixed(2)} in). Tap or click any point to measure another feature.`;
+      interactiveInstruction.textContent = 'Tap or click point 1 to start your next measurement.';
+      renderCanvas();
+    }
+  }
+
+  // --- Mouse & Touch Pointer Event Listeners ---
+  mainCanvas.addEventListener('pointerdown', (e) => {
+    if (!image) return;
+    isLastPointerTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    isMouseOverCanvas = true;
+
+    try {
+      mainCanvas.setPointerCapture(e.pointerId);
+    } catch (_) {}
+
+    const coords = getCanvasCoordinates(e);
+    pointerDownStart = {
+      x: coords.x,
+      y: coords.y,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      time: Date.now()
+    };
+
+    if (!activePoint) {
+      // First point established
+      activePoint = { x: coords.x, y: coords.y };
+      currentMouse = { ...coords };
+      hasJustSetFirstPoint = true;
+
+      if (mode === 'calibrate') {
+        statusMessage.textContent = 'Point 1 set. Move and click/tap point 2 to finish calibration line.';
+        interactiveInstruction.textContent = 'Drawing calibration line. Click or tap point 2 when aligned.';
+      } else if (mode === 'measure') {
+        statusMessage.textContent = 'Point 1 set. Move to see live distance. Click or tap point 2 to save measurement.';
+        interactiveInstruction.textContent = 'Live distance is displayed near cursor and bottom bar. Tap point 2 to pin.';
+      }
+
+      const metrics = calculateMetrics(activePoint, currentMouse);
+      updatePill(e, metrics);
+      if (loupeEnabled) updateLoupe(coords, isLastPointerTouch);
+      renderCanvas();
+    } else {
+      // activePoint already existed before this pointerdown
+      hasJustSetFirstPoint = false;
+      currentMouse = { ...coords };
+      if (loupeEnabled) updateLoupe(coords, isLastPointerTouch);
+      renderCanvas();
+    }
+  });
+
+  mainCanvas.addEventListener('pointermove', (e) => {
+    if (!image) return;
+    isLastPointerTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+
+    // On touch, if finger is not touching down and no line is in progress, ignore
+    if (isLastPointerTouch && !pointerDownStart && !activePoint) return;
+
+    const coords = getCanvasCoordinates(e);
+    currentMouse = { ...coords };
+    isMouseOverCanvas = true;
+
+    if (activePoint) {
+      const metrics = calculateMetrics(activePoint, currentMouse);
+
+      // Update sidebar readouts
+      if (mode === 'calibrate') {
+        liveInchReadout.textContent = metrics.lengthPx.toFixed(1);
+        livePxReadout.textContent = metrics.lengthPx.toFixed(1);
+        updateMobileReadout(`${metrics.lengthPx.toFixed(1)} px`, `${metrics.angleDeg.toFixed(0)}°`);
+      } else {
+        liveInchReadout.textContent = metrics.lengthInches !== null 
+          ? metrics.lengthInches.toFixed(2) 
+          : '0.00';
+        livePxReadout.textContent = metrics.lengthPx.toFixed(1);
+        const inchStr = metrics.lengthInches !== null ? `${metrics.lengthInches.toFixed(2)} in` : '-- in';
+        updateMobileReadout(inchStr, `${metrics.lengthPx.toFixed(1)} px • ${metrics.angleDeg.toFixed(0)}°`);
+      }
+      liveAngleReadout.textContent = `${metrics.angleDeg.toFixed(1)}°`;
+
+      updatePill(e, metrics);
+    } else {
+      hidePill();
+    }
+
+    if (loupeEnabled && isMouseOverCanvas) {
+      updateLoupe(coords, isLastPointerTouch);
+    }
+
+    renderCanvas();
+  });
+
+  mainCanvas.addEventListener('pointerup', (e) => {
+    if (!image) return;
+    const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    const coords = getCanvasCoordinates(e);
+
+    try {
+      mainCanvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+
+    if (isTouch) {
+      hideLoupe();
+    }
+
+    if (pointerDownStart && activePoint) {
+      const dist = Math.hypot(coords.x - pointerDownStart.x, coords.y - pointerDownStart.y);
+
+      // Case 1: Continuous drag-to-measure (finger or mouse was dragged > 12px)
+      if (dist > 12) {
+        finishMeasurementLine(activePoint, { x: coords.x, y: coords.y }, e);
+        pointerDownStart = null;
+        hasJustSetFirstPoint = false;
+        return;
+      }
+
+      // Case 2: Tap-based interaction
+      if (hasJustSetFirstPoint) {
+        // This was the tap that established Point 1. Leave activePoint ready for Point 2!
+        hasJustSetFirstPoint = false;
+      } else {
+        // This was the tap for Point 2! Complete the line!
+        finishMeasurementLine(activePoint, { x: coords.x, y: coords.y }, e);
+      }
+    }
+
+    pointerDownStart = null;
+  });
+
+  mainCanvas.addEventListener('pointercancel', () => {
+    pointerDownStart = null;
+    hasJustSetFirstPoint = false;
+    hideLoupe();
+  });
+
+  mainCanvas.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') {
+      isMouseOverCanvas = false;
+      hidePill();
+      hideLoupe();
+      if (!activePoint) {
+        currentMouse = null;
+      }
       renderCanvas();
     }
   });
@@ -936,6 +1040,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Measurements List Sidebar ---
   function updateMeasurementsList() {
     measurementCount.textContent = measurements.length;
+    if (mobileBadgeCount) {
+      mobileBadgeCount.textContent = measurements.length;
+    }
     measurementsList.innerHTML = '';
 
     if (measurements.length === 0) {
@@ -979,11 +1086,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- Toolbar Actions ---
-  toggleLoupeBtn.addEventListener('click', () => {
-    loupeEnabled = !loupeEnabled;
-    toggleLoupeBtn.textContent = loupeEnabled ? '🔍 Loupe: On' : '🔍 Loupe: Off';
+  function updateLoupeBtnUI() {
     toggleLoupeBtn.classList.toggle('btn-primary', loupeEnabled);
     toggleLoupeBtn.classList.toggle('btn-outline', !loupeEnabled);
+    const full = loupeEnabled ? '🔍 Loupe: On' : '🔍 Loupe: Off';
+    const short = loupeEnabled ? '🔍 Loupe' : '🔍 Off';
+    toggleLoupeBtn.innerHTML = `<span class="tool-btn-full">${full}</span><span class="tool-btn-short">${short}</span>`;
+  }
+
+  toggleLoupeBtn.addEventListener('click', () => {
+    loupeEnabled = !loupeEnabled;
+    updateLoupeBtnUI();
     if (!loupeEnabled) {
       hideLoupe();
     } else if (currentMouse) {
@@ -994,9 +1107,41 @@ document.addEventListener('DOMContentLoaded', () => {
         clientX: containerRect.left + (currentMouse.x / mainCanvas.width) * containerRect.width,
         clientY: containerRect.top + (currentMouse.y / mainCanvas.height) * containerRect.height
       };
-      updateLoupe(coords);
+      updateLoupe(coords, isLastPointerTouch);
     }
   });
+
+  // --- Mobile Drawer Toggle Listeners ---
+  function openMobileDrawer() {
+    if (sidebar) sidebar.classList.add('mobile-open');
+    if (sidebarBackdrop) sidebarBackdrop.classList.add('mobile-open');
+    if (mobileDrawerBtn) mobileDrawerBtn.classList.add('open');
+  }
+
+  function closeMobileDrawer() {
+    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (sidebarBackdrop) sidebarBackdrop.classList.remove('mobile-open');
+    if (mobileDrawerBtn) mobileDrawerBtn.classList.remove('open');
+  }
+
+  if (mobileDrawerBtn) {
+    mobileDrawerBtn.addEventListener('click', () => {
+      const isOpen = sidebar && sidebar.classList.contains('mobile-open');
+      if (isOpen) {
+        closeMobileDrawer();
+      } else {
+        openMobileDrawer();
+      }
+    });
+  }
+
+  if (closeDrawerBtn) {
+    closeDrawerBtn.addEventListener('click', closeMobileDrawer);
+  }
+
+  if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener('click', closeMobileDrawer);
+  }
 
   recalibrateBtn.addEventListener('click', () => {
     // Clear existing reference line and prompt user to draw a new one
@@ -1070,14 +1215,27 @@ document.addEventListener('DOMContentLoaded', () => {
     link.click();
   });
 
-  // --- Keyboard Shortcuts ---
+  // --- Keyboard Shortcuts & Touch Cancel ---
+  if (statusBanner) {
+    statusBanner.addEventListener('click', () => {
+      if (activePoint) {
+        activePoint = null;
+        hidePill();
+        hideLoupe();
+        statusMessage.textContent = 'Active measurement cancelled. Tap or click any point to start again.';
+        renderCanvas();
+      }
+    });
+  }
+
   window.addEventListener('keydown', (e) => {
     // ESC cancels active line drawing
     if (e.key === 'Escape') {
       if (activePoint) {
         activePoint = null;
         hidePill();
-        statusMessage.textContent = 'Active measurement cancelled. Click any point to start again.';
+        hideLoupe();
+        statusMessage.textContent = 'Active measurement cancelled. Tap or click any point to start again.';
         renderCanvas();
       }
     }
