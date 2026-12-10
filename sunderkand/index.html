@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="hi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>सुन्दरकाण्ड — श्रीरामचरितमानस</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body data-theme="gitapress" data-font="serif">
+  <!-- Sticky Reading Controls Bar -->
+  <header class="reader-toolbar" role="banner">
+    <div class="toolbar-inner">
+      <div class="toolbar-brand">
+        <a href="../index.html" class="home-link" title="मुख्य पृष्ठ पर जाएँ">←</a>
+        <div class="brand-titles">
+          <span class="brand-main">सुन्दरकाण्ड</span>
+          <span class="brand-sub">गीता प्रेस, गोरखपुर पाठानुसार</span>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <!-- Font Size Controls -->
+        <div class="control-group font-size-group" aria-label="फ़ॉन्ट आकार नियंत्रण">
+          <button type="button" class="tool-btn icon-btn" id="decreaseFontBtn" title="अक्षर छोटे करें (अ−)">
+            अ−
+          </button>
+          <input type="range" id="fontSizeSlider" min="15" max="44" step="1" value="22" aria-label="फ़ॉन्ट आकार" />
+          <button type="button" class="tool-btn icon-btn" id="increaseFontBtn" title="अक्षर बड़े करें (अ+)">
+            अ+
+          </button>
+          <span class="size-badge" id="fontSizeBadge" title="वर्तमान फ़ॉन्ट आकार">२२ px</span>
+          <div class="preset-chips" role="group" aria-label="त्वरित फ़ॉन्ट आकार">
+            <button type="button" class="chip-btn" data-size="18">छोटा</button>
+            <button type="button" class="chip-btn" data-size="22">सामान्य</button>
+            <button type="button" class="chip-btn" data-size="28">बड़ा</button>
+            <button type="button" class="chip-btn" data-size="34">मोटा टाइप</button>
+          </div>
+        </div>
+
+        <!-- Font Family Selector -->
+        <div class="control-group">
+          <label for="fontFamilySelect" class="sr-only">हिन्दी फ़ॉन्ट चुनें</label>
+          <select id="fontFamilySelect" class="tool-select" title="हिन्दी फ़ॉन्ट शैली">
+            <option value="serif">ग्रंथ शैली (Serif)</option>
+            <option value="sans">सरल पाठ (Sans)</option>
+            <option value="tiro">पारंपरिक (Tiro)</option>
+          </select>
+        </div>
+
+        <!-- Theme Switcher -->
+        <div class="control-group theme-group" role="group" aria-label="पठन थीम">
+          <button type="button" class="chip-btn active" data-theme-val="gitapress" title="गीता प्रेस कागज़ थीम">गीता
+            प्रेस</button>
+          <button type="button" class="chip-btn" data-theme-val="light" title="श्वेत पृष्ठ थीम">श्वेत</button>
+          <button type="button" class="chip-btn" data-theme-val="dark" title="रात्रि पठन थीम">रात्रि</button>
+        </div>
+
+        <!-- Index & Search -->
+        <div class="control-group action-group">
+          <button type="button" class="tool-btn primary-btn" id="toggleIndexBtn" aria-expanded="false"
+            aria-controls="indexDrawer">
+            प्रसंग / दोहा सूची
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="readingProgressBar"></div>
+    </div>
+  </header>
+
+  <!-- Collapsible Index & Search Drawer -->
+  <aside class="index-drawer" id="indexDrawer" hidden>
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-panel" role="dialog" aria-label="सुन्दरकाण्ड अनुक्रमणिका">
+      <div class="drawer-header">
+        <h2>अनुक्रमणिका व खोज</h2>
+        <button type="button" class="tool-btn icon-btn" id="closeIndexBtn" aria-label="सूची बंद करें">✕</button>
+      </div>
+
+      <div class="drawer-search">
+        <input type="search" id="searchInput"
+          placeholder="दोहा संख्या (जैसे 12 या १२) या शब्द खोजें (जैसे लंका, मुद्रिका)..." autocomplete="off" />
+        <button type="button" class="tool-btn" id="clearSearchBtn" hidden>हटाएँ</button>
+      </div>
+      <div class="search-status" id="searchStatus"></div>
+
+      <div class="drawer-body">
+        <div class="drawer-section">
+          <h3>मुख्य खण्ड</h3>
+          <div class="quick-links">
+            <a href="#mangalacharan" class="quick-link">मंगलाचरण (श्लोक १–३)</a>
+            <a href="#doha-1" class="quick-link">सुन्दरकाण्ड आरम्भ (दोहा १)</a>
+            <a href="#aarti" class="quick-link">श्रीरामायणजी की आरती</a>
+            <a href="#chalisa" class="quick-link">श्रीहनुमान चालीसा</a>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h3>दोहा संख्या (१ – ६०)</h3>
+          <div class="doha-grid" id="dohaJumpGrid"></div>
+        </div>
+
+        <div class="drawer-section">
+          <h3>प्रमुख प्रसंग सूची</h3>
+          <ul class="episode-list" id="episodeList"></ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Book Reading Container -->
+  <main class="reader-main">
+    <article class="book-page" id="bookPage">
+      <!-- Sacred Header -->
+      <div class="book-invocation">
+        <span>॥ श्रीगणेशाय नमः ॥</span>
+        <span class="sep">•</span>
+        <span>॥ श्रीजानकीवल्लभो विजयते ॥</span>
+      </div>
+
+      <div class="book-title-block">
+        <p class="kand-label">श्रीरामचरितमानस — पञ्चम सोपान</p>
+        <h1 class="book-title">सुन्दरकाण्ड</h1>
+        <p class="book-author">गोस्वामी तुलसीदासजी विरचित • गीता प्रेस, गोरखपुर पाठानुसार</p>
+        <div class="ornament" aria-hidden="true">❧ ॐ श्रीसीतारामाभ्यां नमः ❧</div>
+      </div>
+
+      <!-- Resume Last Read Banner -->
+      <div class="resume-banner" id="resumeBanner" hidden>
+        <span id="resumeText">आप पिछली बार दोहा १ तक पढ़ चुके हैं।</span>
+        <div class="resume-actions">
+          <button type="button" class="tool-btn primary-btn" id="resumeJumpBtn">वहीं से पढ़ें</button>
+          <button type="button" class="tool-btn" id="dismissResumeBtn">बन्द करें</button>
+        </div>
+      </div>
+
+      <!-- Mangalacharan Shlokas -->
+      <section id="mangalacharan" class="scripture-section">
+        <h2 class="section-banner">॥ मंगलाचरण (श्लोक) ॥</h2>
+        <div id="shlokasContainer" class="shlokas-block"></div>
+      </section>
+
+      <!-- Main Sundarkand (Doha 1 - 60) -->
+      <section id="sundarkandText" class="scripture-section">
+        <div id="sundarkandContainer"></div>
+      </section>
+
+      <!-- Traditional Samapan -->
+      <div class="samapan-banner">
+        <p>॥ इति श्रीमद्रामचरितमानसे सकलकलिकलुषविध्वंसने पञ्चमः सोपानः समाप्तः ॥</p>
+        <p class="samapan-sub">॥ सियावर रामचन्द्र की जय • पवनसुत हनुमान की जय ॥</p>
+      </div>
+
+      <!-- Shri Ramayanji Ki Aarti -->
+      <section id="aarti" class="scripture-section appendix-section">
+        <h2 class="section-banner">॥ श्रीरामायणजी की आरती ॥</h2>
+        <div id="aartiContainer" class="verse-block aarti-block"></div>
+      </section>
+
+      <!-- Shri Hanuman Chalisa -->
+      <section id="chalisa" class="scripture-section appendix-section">
+        <h2 class="section-banner">॥ श्रीहनुमान चालीसा ॥</h2>
+        <div id="chalisaContainer"></div>
+      </section>
+    </article>
+  </main>
+
+  <button type="button" class="scroll-top-btn" id="scrollTopBtn" title="सबसे ऊपर जाएँ" hidden>
+    ↑ ऊपर
+  </button>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+
+</html>
